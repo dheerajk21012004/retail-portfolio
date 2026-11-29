@@ -1,359 +1,373 @@
-import '@fontsource-variable/bodoni-moda/opsz.css';
-import '@fontsource-variable/bodoni-moda/opsz-italic.css';
-import '@fontsource/caveat/400.css';
-import 'lenis/dist/lenis.css';
+import '@fontsource-variable/inter/opsz.css';
+import '@fontsource-variable/newsreader/opsz.css';
 import './style.css';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis from 'lenis';
+import c from './case.json';
 import looks from '../looks.json';
 import photos from './photos.json';
 
-gsap.registerPlugin(ScrollTrigger);
-
-const root = document.documentElement;
-const base = import.meta.env.BASE_URL;
 const $ = (s) => document.querySelector(s);
-const clamp01 = (v) => Math.min(1, Math.max(0, v));
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const base = import.meta.env.BASE_URL;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!calm) document.documentElement.classList.add('motion');
+const pct = (v, d = 0) => `${(v * 100).toFixed(d)}%`;
+const num = (v) => Math.round(v).toLocaleString('en-GB');
+const money = (v) => `£${Math.round(v).toLocaleString('en-GB')}`;
+const k = (v) => (v >= 1e6 ? `£${(v / 1e6).toFixed(1)}m` : v >= 1000 ? `£${Math.round(v / 1000)}k` : money(v));
+const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+const once = (el, fn, threshold = 0.3) => {
+  const io = new IntersectionObserver((seen) => seen[0].isIntersecting && (io.disconnect(), fn()), { threshold });
+  io.observe(el);
+};
 
-// Full 3D atelier on capable desktops, the flat lookbook on phones and low power devices,
-// and a calm version with no motion when the visitor asks for reduced motion.
-const motion = new URLSearchParams(location.search).get('motion');
-const calm = motion === 'off' || (motion !== 'on' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-const webgl = (() => {
-  try {
-    return !!document.createElement('canvas').getContext('webgl2');
-  } catch {
-    return false;
-  }
-})();
-const roomy = matchMedia('(pointer: fine) and (min-width: 900px) and (min-height: 560px)').matches;
-const frugal = navigator.connection?.saveData || navigator.deviceMemory < 4;
-let mode = calm ? 'calm' : webgl && roomy && !frugal ? 'full' : 'lite';
-root.dataset.mode = mode;
-
-const toggle = $('#mode-toggle');
-toggle.textContent = calm ? 'Full version' : 'Calm version';
-toggle.href = `?motion=${calm ? 'on' : 'off'}`;
-
-const entries = looks
-  .filter((l) => photos[l.photo])
-  .map((l, i) => ({
-    ...l,
-    ...photos[l.photo],
-    no: String(i + 1).padStart(2, '0'),
-    alt: l.alt || `Dheeraj wearing ${l.pieces.charAt(0).toLowerCase()}${l.pieces.slice(1)}`,
-  }));
-
-function picture(e, eager = false, alt = e.alt) {
-  return `<picture><img src="${base}looks/${e.id}.jpg" width="${e.w}" height="${e.h}" alt="${esc(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></picture>`;
+// Monday of an ISO week, as "8 Nov"
+function weekStart(year, week, withYear = false) {
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const d = new Date(jan4 - ((jan4.getUTCDay() || 7) - 1) * 864e5 + (week - 1) * 7 * 864e5);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(withYear && { year: 'numeric' }), timeZone: 'UTC' });
 }
 
-const list = $('#looks');
-list.innerHTML = entries
-  .map(
-    // --card: portrait photos fill their card, square and landscape ones sit on a mount so nothing is cropped
-    (e, i) => `<li class="look" style="--card:${Math.min(e.w / e.h, 0.8).toFixed(4)};--placeholder:${e.color}">
-  <div class="look-flip">
-    <span class="look-hanger" aria-hidden="true"></span>
-    <button class="look-btn" type="button" aria-expanded="false" aria-controls="tag-${i}" aria-describedby="look-hint" aria-label="${esc(`Look ${e.no}, ${e.name}. ${e.alt}`)}">
-      ${picture(e)}
-    </button>
-    <div class="tag" id="tag-${i}" role="group" aria-labelledby="tag-name-${i}" tabindex="-1" inert>
-      <span class="tag-eyelet" aria-hidden="true"></span>
-      <p class="tag-no">Look ${e.no}</p>
-      <h3 class="tag-name" id="tag-name-${i}">${esc(e.name)}</h3>
-      <dl class="tag-notes"><dt>Key pieces</dt><dd>${esc(e.pieces)}</dd><dt>Colour and fabric</dt><dd>${esc(e.colour)}</dd></dl>
-      <p class="tag-why"><span>Why it works</span>${esc(e.why)}</p>
-      <button class="tag-close" type="button">Turn back</button>
-    </div>
+/* ---------------- Hero: live month count, rolling figures, ticker ---------------- */
+const now = new Date();
+const floorMonths = (now.getFullYear() - 2024) * 12 + now.getMonth() - 3; // Primark since April 2024
+$('#months').textContent = floorMonths;
+
+// Odometer roll, adapted from taste-skill's counter-rolls moment (MIT, Leonxlnx): each digit strip starts
+// and ends on its real digit, so the figure always reads correctly at rest.
+function roll(el, delay) {
+  const text = el.textContent.trim();
+  el.setAttribute('aria-label', text);
+  el.textContent = '';
+  let col = 0;
+  for (const ch of text) {
+    const span = document.createElement('span');
+    span.setAttribute('aria-hidden', 'true');
+    if (!/\d/.test(ch)) {
+      span.textContent = ch;
+      el.append(span);
+      continue;
+    }
+    const turns = Math.min(4, ++col);
+    span.className = 'roll';
+    const strip = document.createElement('span');
+    strip.className = 'roll-strip';
+    strip.textContent = Array.from({ length: turns * 10 + 1 }, (_, d) => (+ch + d) % 10).join('\n');
+    span.append(strip);
+    el.append(span);
+    strip.animate([{ transform: 'translateY(0)' }, { transform: `translateY(-${turns * 10}em)` }], { duration: 1300 + col * 150, delay, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+}
+if (!calm) document.querySelectorAll('[data-roll]').forEach((el, i) => roll(el, 350 + i * 90));
+
+const tick = [
+  ['Plan error', pct(c.wapePlan, 1), 'up'],
+  ['Flat plan error', pct(c.wapeFlat, 1), 'down'],
+  ['Peak week', `w/c ${weekStart(2010, c.peakWeek2010, true)}`, ''],
+  ['Top fifth of the range', `${pct(c.topFifthShare)} of sales`, ''],
+  ['Returns', pct(c.returnsRate, 1), 'down'],
+  ['UK share', pct(c.ukShare), ''],
+  ['Lines in range', num(c.skus2011), ''],
+  ['Stores reported on', '4', 'up'],
+  ['Months on the floor', String(floorMonths), 'up'],
+];
+const tickHtml = tick.map(([l, v, d]) => `<span class="tk"><b>${l}</b> <em class="${d}">${v}</em></span>`).join('');
+$('#ticker').innerHTML = tickHtml + tickHtml;
+
+/* ---------------- Timeline: a Gantt chart of the career ---------------- */
+const nowKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+const roles = [
+  { id: 'family', label: 'Supervisor', org: 'Family textile and furnishings store', from: null, to: null, figs: [['▲', 'Sales after my display change'], ['1', 'Store run day to day']] },
+  { id: 'degree', label: 'BSc Artificial Intelligence', org: 'Anglia Ruskin University, Cambridge', from: '2023-09', to: '2026-06', figs: [['1st', 'First Class Honours'], ['AI', 'Statistics, ML and forecasting']] },
+  { id: 'tc', label: 'Team lead', org: 'Together Culture, Cambridge charity', from: '2024-01', to: '2024-12', loose: true, figs: [['1', 'Fragile Excel system replaced'], ['1', 'Database delivered to a real client']] },
+  { id: 'primark', label: 'Customer Adviser', org: 'Primark, Cambridge', from: '2024-04', to: nowKey, figs: [[String(floorMonths), 'Months on the shop floor'], ['2+', 'Colleague of the Quarter'], ['1', 'Section I run myself']] },
+  { id: 'noc', label: 'AI and Data Analyst', org: 'National Oriental Co. LLC, remote', from: '2026-02', to: '2026-06', figs: [['4', 'Stores reported on'], ['▲', 'Sales improved in all four'], ['1', 'Source of truth, built from nothing']] },
+];
+const m = (key) => {
+  const [y, mo] = key.split('-').map(Number);
+  return (y - 2023) * 12 + mo - 9; // months since Sep 2023
+};
+const span = m(nowKey) + 1;
+const gantt = $('#gantt');
+gantt.style.setProperty('--months', span);
+gantt.innerHTML =
+  `<div class="g-axis" aria-hidden="true"><span class="g-before">Before</span>${[2024, 2025, 2026].map((y) => `<span style="--at:${m(`${y}-01`)}">${y}</span>`).join('')}<span class="g-now" style="--at:${span - 1}">Now</span></div>` +
+  roles
+    .map((r) => {
+      const at = r.from ? m(r.from) : -1;
+      const len = r.from ? m(r.to) - m(r.from) + 1 : 1;
+      return `<button class="g-row" type="button" data-id="${r.id}" aria-pressed="false"><span class="g-label"><b>${r.label}</b><small>${r.org}</small></span><span class="g-track"><span class="g-bar${r.from ? '' : ' g-early'}${r.loose ? ' g-loose' : ''}" style="--at:${at};--len:${len}"></span></span></button>`;
+    })
+    .join('');
+function showRole(id) {
+  const r = roles.find((x) => x.id === id);
+  gantt.querySelectorAll('.g-row').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === id));
+  const mon = (key) => new Date(`${key}-01T00:00`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+  const when = r.from ? `${mon(r.from)} to ${r.to === nowKey ? 'now' : mon(r.to)}` : 'Before Cambridge';
+  $('#detail').innerHTML = `<p class="d-when">${r.loose ? 'During 2024' : when}</p><h3>${r.label}</h3><p class="d-org">${r.org}</p><dl>${r.figs.map(([v, l]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+}
+gantt.addEventListener('click', (e) => e.target.closest('.g-row') && showRole(e.target.closest('.g-row').dataset.id));
+showRole('primark');
+if (calm) gantt.classList.add('grown');
+else once(gantt, () => gantt.classList.add('grown'));
+
+/* ---------------- Sales driver tree ---------------- */
+const levers = [
+  { id: 'traffic', name: 'Traffic', base: 5000, fmt: num, unit: 'visitors', mine: 'Display change at the family store: sales up' },
+  { id: 'conv', name: 'Conversion', base: 0.2, fmt: (v) => pct(v, 1), unit: 'buy something', mine: 'Colleague of the Quarter, 2+ times' },
+  { id: 'upt', name: 'UPT', base: 1.8, fmt: (v) => v.toFixed(2), unit: 'units a sale', mine: 'I sell outfits, not items', href: '#looks' },
+  { id: 'aur', name: 'AUR', base: 85, fmt: (v) => `£${v.toFixed(2)}`, unit: 'a unit', mine: 'Full price beats markdown: buy it right', href: '#buy' },
+];
+const lift = Object.fromEntries(levers.map((l) => [l.id, 0]));
+const tree = $('#tree');
+tree.innerHTML = `
+  <div class="node node-top" id="n-sales"><span class="n-name">Sales</span><strong></strong><em></em><small>Reported weekly across 4 stores</small></div>
+  <div class="tree-mid">
+    <div class="node" id="n-trans"><span class="n-name">Transactions</span><strong></strong><em></em></div>
+    <div class="node" id="n-atv"><span class="n-name">ATV</span><strong></strong><em></em></div>
   </div>
-  <p class="look-caption" aria-hidden="true"><span>No. ${e.no}</span> ${esc(e.name)}</p>
-</li>`,
+  <div class="tree-leaves">${levers
+    .map(
+      (l) => `<div class="node leaf" id="n-${l.id}">
+      <span class="n-name">${l.name}</span><strong></strong><em></em><small>${l.unit}</small>
+      <input type="range" min="-40" max="40" step="5" value="0" aria-label="${l.name} change" data-lever="${l.id}">
+      ${l.href ? `<a class="mine" href="${l.href}">${l.mine}</a>` : `<span class="mine">${l.mine}</span>`}
+    </div>`,
+    )
+    .join('')}</div>`;
+const val = (id) => levers.find((l) => l.id === id).base * (1 + lift[id] / 100);
+const setNode = (id, v, b, fmt) => {
+  const n = $(`#n-${id}`);
+  const d = v / b - 1;
+  n.querySelector('strong').textContent = fmt(v);
+  const em = n.querySelector('em');
+  const flat = Math.abs(d) < 0.0005;
+  em.textContent = flat ? 'base' : `${d > 0 ? '▲' : '▼'} ${pct(Math.abs(d), 1)}`;
+  em.className = flat ? '' : d > 0 ? 'pos' : 'neg';
+};
+function drive() {
+  levers.forEach((l) => setNode(l.id, val(l.id), l.base, l.fmt));
+  const b = Object.fromEntries(levers.map((l) => [l.id, l.base]));
+  setNode('trans', val('traffic') * val('conv'), b.traffic * b.conv, num);
+  setNode('atv', val('upt') * val('aur'), b.upt * b.aur, money);
+  setNode('sales', val('traffic') * val('conv') * val('upt') * val('aur'), b.traffic * b.conv * b.upt * b.aur, money);
+}
+tree.addEventListener('input', (e) => {
+  if (!e.target.dataset.lever) return;
+  lift[e.target.dataset.lever] = +e.target.value;
+  drive();
+});
+drive();
+
+/* ---------------- Forecast game: draw your own Christmas ---------------- */
+const known = c.history2011.slice(0, c.cut);
+const target = c.weeks.length; // week 36 to the end of the data
+const guess = Array(target).fill(null);
+const draw = $('#draw');
+let revealed = false;
+let hint = false;
+let lastSet = null;
+const wape = (f) => c.actual.reduce((s, a, i) => s + Math.abs(a - f[i]), 0) / c.actual.reduce((s, a) => s + a, 0);
+
+function drawGame() {
+  const W = draw.clientWidth;
+  const H = Math.max(260, Math.min(420, W * 0.45));
+  const pad = { l: 48, r: 10, t: 14, b: 26 };
+  const n = c.cut + target;
+  const max = 500000;
+  const from = W < 560 ? 18 : 0; // phones start in May, so the drawing zone is wide enough for a thumb
+  const x = (i) => pad.l + ((i - from) / (n - 1 - from)) * (W - pad.l - pad.r);
+  const y = (v) => pad.t + (1 - v / max) * (H - pad.t - pad.b);
+  const path = (vals, off) => vals.map((v, i) => (v == null ? '' : `${i === 0 || vals[i - 1] == null ? 'M' : 'L'}${x(i + off).toFixed(1)},${y(v).toFixed(1)}`)).join('');
+  const months = [[1, 'Jan'], [9, 'Mar'], [18, 'May'], [27, 'Jul'], [36, 'Sep'], [44, 'Nov']];
+  draw.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Weekly sales for 2011. January to August shown, September to December left for you to draw.">
+    <rect class="zone" x="${x(c.cut - 0.5)}" y="${pad.t}" width="${W - pad.r - x(c.cut - 0.5)}" height="${H - pad.t - pad.b}" rx="8"/>
+    ${[0, 1e5, 2e5, 3e5, 4e5, 5e5].map((t) => `<g class="tick"><line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${pad.l - 8}" y="${y(t) + 4}" text-anchor="end">${k(t)}</text></g>`).join('')}
+    ${months.filter(([wk]) => wk - 1 >= from).map(([wk, l]) => `<text class="xl" x="${x(wk - 1)}" y="${H - 6}">${l}</text>`).join('')}
+    ${hint ? `<path class="line ly" d="${path(c.history2010.slice(from, n), from)}"/>` : ''}
+    <path class="line known" d="${path(known.slice(from), from)}"/>
+    ${revealed ? `<path class="line plan" d="${path([known.at(-1), ...c.plan], c.cut - 1)}"/><path class="line actual reveal" d="${path([known.at(-1), ...c.actual], c.cut - 1)}" pathLength="1"/>` : ''}
+    <path class="line guess" d="${path([known.at(-1), ...guess], c.cut - 1)}"/>
+    ${guess.every((g) => g == null) && !revealed ? `<text class="draw-here" x="${(x(c.cut) + x(n - 1)) / 2}" y="${y(250000)}" text-anchor="middle">${W < 560 ? 'Draw' : 'Draw here'}</text>` : ''}
+  </svg>`;
+  const svg = draw.querySelector('svg');
+  const setAt = (e) => {
+    const r = svg.getBoundingClientRect();
+    const i = Math.round(((e.clientX - r.left - pad.l) / (W - pad.l - pad.r)) * (n - 1 - from)) + from - c.cut;
+    if (i < 0 || i >= target) return;
+    const v = Math.max(0, Math.min(max, (1 - (e.clientY - r.top - pad.t) / (H - pad.t - pad.b)) * max));
+    // fill any weeks a fast swipe skipped, so the line stays unbroken
+    if (lastSet && Math.abs(i - lastSet.i) > 1) {
+      const dir = Math.sign(i - lastSet.i);
+      for (let j = lastSet.i + dir; j !== i; j += dir) guess[j] = lastSet.v + ((v - lastSet.v) * (j - lastSet.i)) / (i - lastSet.i);
+    }
+    guess[i] = v;
+    lastSet = { i, v };
+    drawGame();
+  };
+  if (!revealed) {
+    svg.addEventListener('pointerdown', (e) => {
+      draw.dataset.drawing = e.pointerId;
+      lastSet = null;
+      setAt(e);
+    });
+  }
+  draw.setAt = revealed ? null : setAt;
+  $('#reveal').disabled = revealed || guess.some((g) => g == null);
+  $('#game-tip').textContent = revealed ? 'Navy is what really sold. Amber was my plan.' : guess.some((g) => g == null) ? 'Drag across the shaded weeks to draw your forecast.' : 'Happy with it? Reveal what really sold.';
+}
+// the svg is redrawn while you drag, so the drag is followed on the box that holds it
+draw.addEventListener('pointermove', (e) => draw.dataset.drawing && draw.setAt?.(e));
+addEventListener('pointerup', () => delete draw.dataset.drawing);
+$('#hint').onclick = (e) => {
+  hint = !hint;
+  e.currentTarget.setAttribute('aria-pressed', hint);
+  drawGame();
+};
+$('#reset').onclick = () => {
+  guess.fill(null);
+  revealed = false;
+  $('#scores').hidden = true;
+  drawGame();
+};
+$('#reveal').onclick = () => {
+  revealed = true;
+  drawGame();
+  const you = wape(guess);
+  $('#score-you').textContent = pct(you);
+  $('#score-me').textContent = pct(c.wapePlan);
+  $('#score-flat').textContent = pct(c.wapeFlat);
+  $('#score-you').className = you <= c.wapePlan ? 'pos' : you <= c.wapeFlat ? '' : 'neg';
+  $('#score-line').textContent = you <= c.wapePlan ? "You beat me. I'd love to hear how." : `I came in at ${pct(c.wapePlan)} by reading last year's shape. Let's compare notes.`;
+  $('#scores').hidden = false;
+};
+drawGame();
+new ResizeObserver(() => drawGame()).observe(draw);
+
+/* ---------------- Trading calendar heatmap ---------------- */
+const rows = c.weekTable.map(([yr, wk, sales, orders, units]) => ({ yr, wk, sales, orders, units }));
+$('#week-count').textContent = rows.length;
+const lo = Math.min(...rows.map((r) => r.sales));
+const hi = Math.max(...rows.map((r) => r.sales));
+const cal = $('#cal');
+const monthStarts = [[1, 'Jan'], [9, 'Mar'], [18, 'May'], [27, 'Jul'], [36, 'Sep'], [44, 'Nov']];
+cal.innerHTML =
+  [2010, 2011]
+    .map(
+      (yr) => `<div class="cal-year"><span class="cal-label">${yr}</span><div class="cal-months" aria-hidden="true">${monthStarts.map(([w, l]) => `<span style="--w:${w}">${l}</span>`).join('')}</div>
+    <div class="cal-grid" role="group" aria-label="${yr}">${Array.from({ length: 52 }, (_, i) => {
+      const r = rows.find((x) => x.yr === yr && x.wk === i + 1);
+      if (!r) return `<span class="cell empty" aria-hidden="true"></span>`;
+      const t = (r.sales - lo) / (hi - lo);
+      return `<button class="cell" type="button" tabindex="-1" style="--t:${t.toFixed(3)}" data-yr="${yr}" data-wk="${i + 1}" aria-label="Week of ${weekStart(yr, i + 1, true)}, ${k(r.sales)}"></button>`;
+    }).join('')}</div></div>`,
+    )
+    .join('') + `<div class="cal-key" aria-hidden="true"><span>${k(lo)}</span><i></i><span>${k(hi)}</span></div>`;
+const cells = [...cal.querySelectorAll('button.cell')];
+function pickWeek(btn, focus = false) {
+  cells.forEach((b) => {
+    b.tabIndex = -1;
+    b.classList.remove('on');
+  });
+  btn.tabIndex = 0;
+  btn.classList.add('on');
+  if (focus) btn.focus();
+  const r = rows.find((x) => x.yr === +btn.dataset.yr && x.wk === +btn.dataset.wk);
+  const ly = rows.find((x) => x.yr === r.yr - 1 && x.wk === r.wk);
+  const vs = ly ? r.sales / ly.sales - 1 : null;
+  $('#week-card').innerHTML = `<p class="d-when">Week ${r.wk} · w/c ${weekStart(r.yr, r.wk, true)}</p>
+    <p class="wk-sales">${money(r.sales)}</p>${vs == null ? '<p class="wk-vs">First year of data</p>' : `<p class="wk-vs ${vs >= 0 ? 'pos' : 'neg'}">${vs >= 0 ? '▲' : '▼'} ${pct(Math.abs(vs))} vs last year</p>`}
+    <dl><div><dt>Orders</dt><dd>${num(r.orders)}</dd></div><div><dt>Average order</dt><dd>${money(r.sales / r.orders)}</dd></div>
+    <div><dt>Units per order</dt><dd>${Math.round(r.units / r.orders)}</dd></div><div><dt>Average unit price</dt><dd>£${(r.sales / r.units).toFixed(2)}</dd></div></dl>
+    <p class="wk-note">Wholesale orders, so units per order run high. Same maths as UPT and AUR in a store.</p>`;
+}
+cal.addEventListener('click', (e) => e.target.closest('button.cell') && pickWeek(e.target.closest('button.cell')));
+cal.addEventListener('pointerover', (e) => e.pointerType === 'mouse' && e.target.closest('button.cell') && pickWeek(e.target.closest('button.cell')));
+cal.addEventListener('keydown', (e) => {
+  const i = cells.indexOf(document.activeElement);
+  const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (i < 0 || !d) return;
+  e.preventDefault();
+  pickWeek(cells[Math.max(0, Math.min(cells.length - 1, i + d))], true);
+});
+pickWeek(cells.find((b) => b.dataset.yr === '2010' && +b.dataset.wk === c.peakWeek2010));
+
+/* ---------------- Buying simulator ---------------- */
+function chart(el, { labels, lines = [], bars = [], fmt, label }) {
+  const paint = () => {
+    const W = el.clientWidth;
+    const H = 240;
+    const pad = { l: 52, r: 10, t: 12, b: 26 };
+    const raw = Math.max(...lines.flatMap((s) => s.values), ...bars.flatMap((s) => s.values)) / 4;
+    const mag = 10 ** Math.floor(Math.log10(raw || 1));
+    const step = [1, 2, 2.5, 5, 10].map((t) => t * mag).find((t) => t >= raw);
+    const x = (i) => pad.l + (i + 0.5) * ((W - pad.l - pad.r) / labels.length);
+    const y = (v) => pad.t + (1 - v / (step * 4)) * (H - pad.t - pad.b);
+    const bw = ((W - pad.l - pad.r) / labels.length) * 0.56;
+    const every = Math.ceil(labels.length / Math.max(2, Math.floor(W / 70)));
+    el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${label}">
+      ${[0, 1, 2, 3, 4].map((t) => `<g class="tick"><line x1="${pad.l}" x2="${W - pad.r}" y1="${y(t * step)}" y2="${y(t * step)}"/><text x="${pad.l - 8}" y="${y(t * step) + 4}" text-anchor="end">${fmt(t * step)}</text></g>`).join('')}
+      ${labels.map((l, i) => (i % every ? '' : `<text class="xl" x="${x(i)}" y="${H - 6}" text-anchor="middle">${l}</text>`)).join('')}
+      ${bars.map((s) => s.values.map((v, i) => `<rect class="${s.cls}" x="${x(i) - bw / 2}" y="${y(v)}" width="${bw}" height="${Math.max(0, y(0) - y(v))}" rx="3"/>`).join('')).join('')}
+      ${lines.map((s) => `<path class="line ${s.cls}" d="${s.values.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join('')}"/>`).join('')}
+    </svg>`;
+  };
+  paint();
+  if (!el.paint) new ResizeObserver(() => el.paint()).observe(el);
+  el.paint = paint;
+}
+const h = c.hero;
+const hLabels = h.weeks.map((w) => weekStart(2011, w));
+const totalDemand = h.forecast.reduce((a, b) => a + b, 0);
+const inUnits = $('#in-units');
+const inPromo = $('#in-promo');
+inUnits.max = Math.ceil((totalDemand * 1.6) / 100) * 100;
+inUnits.value = Math.round((totalDemand * 0.7) / 100) * 100;
+$('#sim-item').innerHTML = `<b>${esc(h.name)}</b><span>£${h.price.toFixed(2)} · most ordered line that autumn · forecast <b>${num(totalDemand)}</b> units</span>`;
+function simulate() {
+  const units = +inUnits.value;
+  const demand = h.forecast.map((d) => d * (1 + inPromo.value / 100));
+  const want = demand.reduce((a, b) => a + b, 0);
+  let stock = units;
+  let sold = 0;
+  let outAt = -1;
+  const left = demand.map((d, i) => {
+    const s = Math.min(stock, d);
+    stock -= s;
+    sold += s;
+    if (stock <= 0 && outAt < 0 && i < demand.length - 1) outAt = i;
+    return stock;
+  });
+  $('#out-units').textContent = num(units);
+  $('#out-promo').textContent = `+${inPromo.value}%`;
+  $('#k-cover').textContent = (units / (want / demand.length)).toFixed(1);
+  $('#k-sell').textContent = units ? pct(sold / units) : '0%';
+  $('#k-out').textContent = outAt < 0 ? 'Never' : `w/c ${hLabels[outAt]}`;
+  $('#k-lost').textContent = money((want - sold) * h.price);
+  $('#k-left').textContent = money(stock * h.price);
+  $('#k-lost').className = want - sold > 1 ? 'neg' : '';
+  $('#k-left').className = stock > units * 0.15 ? 'warn' : '';
+  chart($('#sim-chart'), { labels: hLabels, fmt: num, label: `Weekly demand and stock left for ${h.name}`, bars: [{ cls: 'demand', values: demand }], lines: [{ cls: 'stock', values: left }] });
+}
+inUnits.addEventListener('input', simulate);
+inPromo.addEventListener('input', simulate);
+simulate();
+
+/* ---------------- Looks: pieces per outfit is my own UPT ---------------- */
+const pieces = (l) => l.pieces.split(/,\s*|\s+and\s+/).map((p) => p.replace(/^(a|an|the) /i, '').trim()).filter(Boolean);
+const allUpt = looks.map((l) => pieces(l).length);
+$('#avg-upt').textContent = (allUpt.reduce((a, b) => a + b, 0) / allUpt.length).toFixed(1);
+$('#looks-grid').innerHTML = ['suit.jpg', 'cliff-walk.jpg', 'crochet-shirt.jpg', 'patchwork.jpg', 'green-cardigan.jpg', 'summer-knit.jpg']
+  .map((f) => [looks.find((l) => l.photo === f), photos[f]])
+  .filter(([l, p]) => l && p)
+  .map(
+    ([l, p]) => `<button class="look" type="button" aria-expanded="false">
+      <img src="${base}looks/${p.id}.jpg" width="${p.w}" height="${p.h}" alt="${esc(l.alt || `Dheeraj wearing ${l.pieces.charAt(0).toLowerCase()}${l.pieces.slice(1)}`)}" loading="lazy" decoding="async" style="background:${p.color}">
+      <span class="upt"><b>${pieces(l).length}</b> pieces</span>
+      <span class="look-list"><b>${esc(l.name)}</b>${pieces(l).map((x) => `<span>${esc(x)}</span>`).join('')}</span>
+    </button>`,
   )
   .join('');
-const items = [...list.children];
-$('#rail').style.setProperty('--n', entries.length);
-
-let atelier = null;
-let lenis = null;
-let openIndex = -1;
-let m = {};
-
-function measure() {
-  const rail = $('#rail');
-  m = { heroH: $('.hero').offsetHeight, railTop: rail.offsetTop, railH: rail.offsetHeight };
-  m.run = Math.max(1, m.railH - innerHeight);
-}
-
-const goTo = (i) => lenis?.scrollTo(m.railTop + (m.run * i) / Math.max(1, items.length - 1), { duration: 1.2 });
-
-function setOpen(i, open, moveFocus = false) {
-  const li = items[i];
-  const btn = li.querySelector('.look-btn');
-  const tag = li.querySelector('.tag');
-  if (open && openIndex > -1 && openIndex !== i) setOpen(openIndex, false);
-  if (!open && (moveFocus || tag.contains(document.activeElement))) btn.focus({ preventScroll: true });
-  li.classList.toggle('is-open', open);
-  btn.setAttribute('aria-expanded', open);
-  tag.inert = !open;
-  atelier?.turn(i, open);
-  if (open) {
-    openIndex = i;
-    root.classList.add('has-opened');
-    if (moveFocus) tag.focus({ preventScroll: true });
-  } else if (openIndex === i) openIndex = -1;
-}
-
-items.forEach((li, i) => {
-  const btn = li.querySelector('.look-btn');
-  btn.addEventListener('click', () => {
-    const open = !li.classList.contains('is-open');
-    if (open) goTo(i);
-    setOpen(i, open, true);
-  });
-  li.querySelector('.tag').addEventListener('click', () => setOpen(i, false, true));
-});
-addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && openIndex > -1) setOpen(openIndex, false, true);
-});
-list.addEventListener('keydown', (e) => {
-  const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-  const i = items.findIndex((li) => li.contains(document.activeElement));
-  if (!d || i < 0) return;
-  e.preventDefault();
-  items[Math.max(0, Math.min(items.length - 1, i + d))].querySelector('.look-btn').focus();
-});
-$('.skip').addEventListener('click', (e) => {
-  e.preventDefault();
-  if (lenis) lenis.scrollTo(m.railTop, { duration: 1.2 });
-  else $('#rail').scrollIntoView();
-  items[0].querySelector('.look-btn').focus({ preventScroll: true });
+$('#looks-grid').addEventListener('click', (e) => {
+  const b = e.target.closest('.look');
+  if (b) b.setAttribute('aria-expanded', b.getAttribute('aria-expanded') !== 'true');
 });
 
-// The stitching loader: a needle runs along the initials while the first textures arrive.
-function stitchLoader() {
-  const el = $('#loader');
-  const needle = el.querySelector('.needle');
-  const reveals = [...el.querySelectorAll('.reveal')].map((p) => ({ p, len: p.getTotalLength() }));
-  const total = reveals.reduce((s, r) => s + r.len, 0);
-  for (const r of reveals) r.p.style.strokeDasharray = r.p.style.strokeDashoffset = r.len;
-  return {
-    el,
-    draw(progress) {
-      let d = progress * total;
-      for (const r of reveals) {
-        const shown = Math.min(r.len, Math.max(0, d));
-        r.p.style.strokeDashoffset = r.len - shown;
-        if (d > 0 && d <= r.len) {
-          const a = r.p.getPointAtLength(shown);
-          const b = r.p.getPointAtLength(Math.max(0, shown - 3));
-          needle.setAttribute('transform', `translate(${a.x} ${a.y}) rotate(${(Math.atan2(a.y - b.y, a.x - b.x) * 180) / Math.PI})`);
-        }
-        d -= r.len;
-      }
-    },
-  };
-}
-
-function runFull() {
-  lenis = new Lenis({ lerp: 0.085, anchors: true });
-  lenis.on('scroll', ScrollTrigger.update);
-  gsap.ticker.add((t) => lenis.raf(t * 1000));
-  gsap.ticker.lagSmoothing(0);
-
-  items.forEach((li, i) => {
-    const btn = li.querySelector('.look-btn');
-    btn.addEventListener('pointerenter', () => atelier.hover(i, true));
-    btn.addEventListener('pointerleave', () => atelier.hover(i, false));
-    btn.addEventListener('pointermove', (e) => atelier.pointer(i, e.offsetX / btn.clientWidth, 1 - e.offsetY / btn.clientHeight));
-    btn.addEventListener('focus', () => {
-      atelier.hover(i, true);
-      if (btn.matches(':focus-visible')) goTo(i);
-    });
-    btn.addEventListener('blur', () => atelier.hover(i, false));
-  });
-
-  const capNo = $('#cap-no');
-  const capName = $('#cap-name');
-  let current = -1;
-  let wasActive = null;
-  gsap.ticker.add((t, dms) => {
-    const y = scrollY;
-    const rail = clamp01((y - m.railTop) / m.run);
-    // once "Why me" covers the screen there is nothing to draw
-    if (y < m.railTop + m.railH) atelier.frame(clamp01(y / m.heroH), rail, Math.min(dms / 1000, 1 / 20));
-    const active = y >= m.railTop - 1 && y <= m.railTop + m.run + 1;
-    if (active) {
-      for (let i = 0; i < items.length; i++) {
-        const r = atelier.rect(i);
-        items[i].classList.toggle('is-off', !r.on);
-        if (r.on) Object.assign(items[i].style, { transform: `translate3d(${r.x}px,${r.y}px,0)`, width: `${r.w}px`, height: `${r.h}px` });
-      }
-      const now = Math.round(rail * (items.length - 1));
-      if (now !== current) {
-        current = now;
-        capNo.textContent = `No. ${entries[now].no} of ${entries.length}`;
-        capName.textContent = entries[now].name;
-        if (openIndex > -1 && openIndex !== now) setOpen(openIndex, false);
-      }
-    } else if (wasActive !== false) items.forEach((li) => li.classList.add('is-off'));
-    if (active !== wasActive) root.classList.toggle('in-rail', (wasActive = active));
-  });
-}
-
-function runLookbook() {
-  $('#hero-cover').innerHTML = picture(entries[0], true, '');
-  $('#rail-hint').textContent = matchMedia('(pointer: coarse)').matches ? 'Tap a garment to turn it round' : 'Select a garment to turn it round';
-  if (mode === 'calm') return;
-  const io = new IntersectionObserver((seen) => seen.forEach((s) => s.isIntersecting && s.target.classList.add('is-in')), { threshold: 0.3 });
-  items.forEach((li) => io.observe(li));
-}
-
-// Magazine page turns: the cover folds away, later pages swing in from the spine.
-function pageTurns() {
-  gsap.to('.hero-inner', {
-    rotateY: -28,
-    x: -60,
-    autoAlpha: 0,
-    transformOrigin: '0% 50%',
-    transformPerspective: 1200,
-    ease: 'power1.in',
-    scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom 30%', scrub: true },
-  });
-  for (const page of gsap.utils.toArray('.page')) {
-    gsap.fromTo(
-      page,
-      { rotateY: 18, '--sheen': 1 },
-      { rotateY: 0, '--sheen': 0, transformOrigin: '0% 50%', transformPerspective: 2000, ease: 'none', scrollTrigger: { trigger: page, start: 'top bottom', end: 'top 20%', scrub: true } },
-    );
-  }
-}
-
-const tape = $('.tape');
-function tapeMarks() {
-  $('#tape-strip').innerHTML = Array.from({ length: Math.ceil(innerWidth / 50) }, (_, k) => `<span style="left:${(k + 1) * 50}px">${(k + 1) * 5}</span>`).join('');
-}
-function tapeProgress() {
-  tape.style.setProperty('--p', clamp01(scrollY / Math.max(1, root.scrollHeight - innerHeight)).toFixed(4));
-}
-tapeMarks();
-addEventListener('scroll', tapeProgress, { passive: true });
-
-// A needle for a cursor that leaves a faint running stitch behind it.
-function needleCursor() {
-  const el = $('#cursor');
-  const cv = $('#trail');
-  const g = cv.getContext('2d');
-  let x = -99;
-  let y = -99;
-  let pts = [];
-  let pulled = 0;
-  let drawn = false;
-  const size = () => {
-    const r = Math.min(devicePixelRatio, 2);
-    cv.width = innerWidth * r;
-    cv.height = innerHeight * r;
-    g.setTransform(r, 0, 0, r, 0, 0);
-  };
-  size();
-  addEventListener('resize', size);
-  root.classList.add('has-cursor');
-  addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    x = e.clientX;
-    y = e.clientY;
-    pts.push({ x, y, t: performance.now() });
-    el.classList.add('is-on');
-  });
-  root.addEventListener('mouseleave', () => el.classList.remove('is-on'));
-  addEventListener('pointerover', (e) => el.classList.toggle('is-hover', !!e.target.closest?.('a, button')));
-  gsap.ticker.add(() => {
-    el.style.transform = `translate3d(${x}px,${y}px,0)`;
-    const now = performance.now();
-    while (pts.length > 1 && now - pts[0].t > 450) {
-      pulled = (pulled + Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)) % 11; // keeps stitches still as the thread pulls through
-      pts.shift();
-    }
-    if (pts.length < 2 && !drawn) return;
-    g.clearRect(0, 0, innerWidth, innerHeight);
-    drawn = pts.length > 1;
-    if (!drawn) return;
-    g.setLineDash([5, 6]);
-    g.lineDashOffset = pulled;
-    g.lineWidth = 1.4;
-    g.lineCap = 'round';
-    g.strokeStyle = 'rgba(201,163,95,.75)';
-    g.beginPath();
-    g.moveTo(pts[0].x, pts[0].y);
-    for (const p of pts) g.lineTo(p.x, p.y);
-    g.stroke();
-  });
-}
-
-async function boot() {
-  const loader = stitchLoader();
-  let target = 0;
-  let shown = 0;
-  const add = (w) => (target = Math.min(1, target + w));
-  const t0 = performance.now();
-  const minMs = mode === 'calm' ? 0 : 1700;
-  let finish;
-  const stitched = new Promise((r) => (finish = r));
-  const tick = (now) => {
-    const cap = minMs ? Math.min(1, (now - t0) / minMs) : 1;
-    shown += (Math.min(target, cap) - shown) * (minMs ? 0.12 : 1);
-    loader.draw(shown);
-    if (target < 1 || shown < 0.996) return requestAnimationFrame(tick);
-    loader.draw(1);
-    finish();
-  };
-  requestAnimationFrame(tick);
-
-  const fonts = document.fonts.ready.then(() => add(0.2));
-  if (mode === 'full') {
-    try {
-      const { createAtelier } = await import('./atelier.js');
-      await fonts; // the woven labels use the serif
-      atelier = createAtelier($('#stage'), entries, base);
-      await atelier.load(() => add(0.7 / atelier.eager));
-      if ((await atelier.benchmark()) < 28) throw new Error('too slow for the 3D rail');
-    } catch {
-      atelier?.dispose();
-      atelier = null;
-      root.dataset.mode = mode = 'lite';
-    }
-  }
-  if (mode !== 'full') {
-    runLookbook();
-    await Promise.all([fonts, $('#hero-cover img').decode().catch(() => {})]);
-  }
-  target = 1;
-  await stitched;
-
-  root.classList.remove('is-loading');
-  measure();
-  if (mode === 'full') {
-    runFull();
-    atelier.loadRest();
-  }
-  if (mode !== 'calm') {
-    pageTurns();
-    if (matchMedia('(pointer: fine)').matches) needleCursor();
-    gsap.from('.hero-inner > *', { y: 30, autoAlpha: 0, duration: 1.2, stagger: 0.12, ease: 'power3.out', delay: 0.2 });
-  }
-  addEventListener('resize', () => {
-    measure();
-    atelier?.resize();
-    tapeMarks();
-  });
-  ScrollTrigger.refresh();
-  tapeProgress();
-  gsap.to(loader.el, { autoAlpha: 0, duration: mode === 'calm' ? 0 : 0.9, onComplete: () => loader.el.remove() });
-}
-
-boot();
-
-// Dev only: lets a headless check step frames and open tags.
-if (import.meta.env.DEV) window.__dev = { gsap, ScrollTrigger, setOpen, get lenis() { return lenis; } };

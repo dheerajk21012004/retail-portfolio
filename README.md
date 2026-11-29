@@ -1,42 +1,26 @@
-# The Atelier
+# Trading Dashboard
 
-Dheeraj Kodwani's lookbook site: a 3D tailor's atelier on laptops, a swipeable lookbook on phones,
-and a calm, still version for anyone who prefers reduced motion.
+Dheeraj Kodwani's application site for Business Planner Associate roles: a figures first, interactive dashboard.
+Rolling key figures, a career Gantt chart, a sales driver tree (Sales = Traffic × Conversion × UPT × AUR),
+a "draw your own forecast" game on real data, a 99 week trading calendar, a buying simulator, and outfits as UPT.
 
 Live: https://dheerajk21012004.github.io/retail-portfolio/
 
-## Editing the looks
+## The case study
 
-Everything on the rail comes from `looks.json`. Its order is the order on the rail.
+`scripts/case.py` rebuilds `src/case.json` from the UCI Online Retail II dataset
+(a UK online gift retailer, December 2009 to December 2011, CC BY 4.0). The plan only uses data up to the end of
+August 2011 and is then marked against what sold.
 
-```json
-{
-  "photo": "suit.jpg",
-  "name": "The Chocolate Double Breasted",
-  "pieces": "A double breasted chocolate suit, white shirt ...",
-  "colour": "Chocolate wool with crisp white ...",
-  "why": "One line on why it works.",
-  "alt": ""
-}
-```
+1. Download the dataset from https://archive.ics.uci.edu/dataset/502/online+retail+ii and load both sheets into one
+   pandas DataFrame saved as a pickle.
+2. `python scripts/case.py path/to/retail.pkl`
+3. `npm run og` redraws the link preview from the new numbers (needs Chrome or Edge).
 
-Leave `alt` empty and the page describes the photo as "Dheeraj wearing" plus `pieces`.
-Fill it in for photos where that would read oddly, such as group shots.
+## Editing
 
-## Adding or swapping photos
+- Copy lives in `index.html`. Career facts for the timeline (`roles`) and the driver tree example (`levers`) live in `src/main.js`; every case study number comes from `src/case.json`.
+- The six photos come from `looks.json` and `public/looks/` (the photo pipeline is unchanged: `npm run photos`).
+- Push to `main` and GitHub Actions deploys in a minute or two.
 
-1. Drop the original into `photos/`. That folder never leaves your machine because it still holds EXIF and GPS data.
-2. `npm run photos` strips all metadata, fixes rotation, writes exactly one JPEG per photo (1600px max) into `public/looks/`, and adds a placeholder entry to `looks.json` for any new photo.
-3. `npm run og` redraws the link preview from the first look (needs Chrome or Edge).
-4. Commit and push to `main`. GitHub Actions builds and deploys in a minute or two.
-
-To remove a look, delete its entry from `looks.json`.
-
-## Running it locally
-
-```
-npm install
-npm run dev
-```
-
-Add `?motion=off` to the URL for the calm version, or `?motion=on` to force motion when your system asks for reduced motion.
+The earlier 3D atelier version of this site is in the git history.
