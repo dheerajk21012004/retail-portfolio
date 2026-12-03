@@ -1,26 +1,26 @@
-# Trading Dashboard
+# The Swatch Book
 
-Dheeraj Kodwani's application site for Business Planner Associate roles: a figures first, interactive dashboard.
-Rolling key figures, a career Gantt chart, a sales driver tree (Sales = Traffic × Conversion × UPT × AUR),
-a "draw your own forecast" game on real data, a 99 week trading calendar, a buying simulator, and outfits as UPT.
+Dheeraj Kodwani's application site for retail planning roles. Six hanging cloths, each holding a working tool:
+Monday morning (find the KPI behind a bad week), Draw Christmas (forecast on real data), Send the stock
+(allocate a delivery and watch six weeks sell), Buy it right (buying simulator), 99 weeks (trading calendar
+woven as cloth) and Build the outfit (UPT on my own photos). Then a stitched career timeline and contact.
 
 Live: https://dheerajk21012004.github.io/retail-portfolio/
 
-## The case study
+Vite, React, anime.js and motion. `npm run dev`, `npm test` (checks every sum the tools show), `npm run build`.
+Push to `main` and GitHub Actions deploys.
 
-`scripts/case.py` rebuilds `src/case.json` from the UCI Online Retail II dataset
-(a UK online gift retailer, December 2009 to December 2011, CC BY 4.0). The plan only uses data up to the end of
-August 2011 and is then marked against what sold.
+## Data
 
-1. Download the dataset from https://archive.ics.uci.edu/dataset/502/online+retail+ii and load both sheets into one
-   pandas DataFrame saved as a pickle.
-2. `python scripts/case.py path/to/retail.pkl`
-3. `npm run og` redraws the link preview from the new numbers (needs Chrome or Edge).
+`scripts/case.py path/to/retail.pkl` rebuilds `src/case.json` from UCI Online Retail II by Daqing Chen
+(CC BY 4.0, https://archive.ics.uci.edu/dataset/502/online+retail+ii). Monday morning and Send the stock use
+sample data and say so on the page.
 
-## Editing
+## Credits and licences
 
-- Copy lives in `index.html`. Career facts for the timeline (`roles`) and the driver tree example (`levers`) live in `src/main.js`; every case study number comes from `src/case.json`.
-- The six photos come from `looks.json` and `public/looks/` (the photo pipeline is unchanged: `npm run photos`).
-- Push to `main` and GitHub Actions deploys in a minute or two.
+- Cloth physics adapted from Kokonut UI (MIT): `src/vendor/kokonut`
+- Counter and RubberSegment from React Bits (MIT + Commons Clause): `src/vendor/reactbits`
+- PopStepper and AdaptiveSlider adapted from Watermelon UI (MIT): `src/vendor/watermelon`
+- anime.js (MIT)
 
-The earlier 3D atelier version of this site is in the git history.
+The earlier dashboard and 3D atelier versions are in the git history.

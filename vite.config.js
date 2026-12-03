@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 
-// GitHub Pages serves the site from /retail-portfolio/.
-// three.js lives in its own lazily loaded chunk (desktop 3D only), so its size is expected.
-export default defineConfig({ base: '/retail-portfolio/', build: { chunkSizeWarningLimit: 650 } });
+// GitHub Pages serves the site from /retail-portfolio/
+export default defineConfig({ base: '/retail-portfolio/', plugins: [react()] });

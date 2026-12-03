@@ -3,177 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Dheeraj Kodwani · Trading Dashboard</title>
-    <meta name="description" content="Business Planner Associate application. Play the Christmas forecast game, pull the sales drivers, and explore 99 real trading weeks." />
-    <meta name="theme-color" content="#0b1530" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="canonical" href="https://dheerajk21012004.github.io/retail-portfolio/" />
+    <title>Dheeraj Kodwani · The Swatch Book</title>
+    <meta name="description" content="Six cloths, six working planning tools. Pick a swatch and try my work." />
+    <meta name="theme-color" content="#e8e1ec" />
     <meta property="og:type" content="website" />
+    <meta property="og:title" content="Dheeraj Kodwani · The Swatch Book" />
+    <meta property="og:description" content="Six cloths, six working planning tools. Pick a swatch and try my work." />
     <meta property="og:url" content="https://dheerajk21012004.github.io/retail-portfolio/" />
-    <meta property="og:title" content="Dheeraj Kodwani · Trading Dashboard" />
-    <meta property="og:description" content="Can you forecast Christmas better than me? 15% error to beat." />
-    <meta property="og:image" content="https://dheerajk21012004.github.io/retail-portfolio/og.jpg" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Dheeraj Kodwani trading dashboard with key figures and a forecast chart" />
-    <meta property="og:locale" content="en_GB" />
+    <meta property="og:image" content="https://dheerajk21012004.github.io/retail-portfolio/share.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
-    <script type="module" src="/src/main.js"></script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <a class="skip" href="#main">Skip to the dashboard</a>
-
-    <header class="bar">
-      <div class="wrap bar-in">
-        <a class="brand" href="#top"><span class="mark" aria-hidden="true">DK</span>Dheeraj Kodwani</a>
-        <nav aria-label="Sections">
-          <a href="#timeline">Timeline</a>
-          <a href="#drivers">Drivers</a>
-          <a href="#game">Forecast game</a>
-          <a href="#calendar">Calendar</a>
-          <a href="#next" class="bar-cta">Get in touch</a>
-        </nav>
-      </div>
-    </header>
-
-    <main id="main">
-      <section class="hero" id="top" aria-labelledby="hero-title">
-        <div class="glow" aria-hidden="true"></div>
-        <div class="wrap">
-          <p class="kicker" data-enter>Business Planner Associate · Application</p>
-          <h1 id="hero-title" data-enter>Dheeraj Kodwani</h1>
-          <p class="line" data-enter>I read a store from the shop floor up.</p>
-
-          <dl class="stats" data-enter>
-            <div class="stat stat-up"><dt>Christmas forecast error</dt><dd><span class="num" data-roll>15%</span><small>vs 41% for a flat plan</small></dd></div>
-            <div class="stat"><dt>Stores reported on</dt><dd><span class="num" data-roll>4</span><small>Sales up across all four</small></dd></div>
-            <div class="stat"><dt>Months on the shop floor</dt><dd><span class="num" data-roll id="months">31</span><small>Primark Cambridge, still counting</small></dd></div>
-            <div class="stat"><dt>Colleague of the Quarter</dt><dd><span class="num" data-roll>2+</span><small>Times at Primark Cambridge</small></dd></div>
-            <div class="stat"><dt>BSc Artificial Intelligence</dt><dd><span class="num" data-roll>1st</span><small>First Class Honours</small></dd></div>
-          </dl>
-
-          <div class="actions" data-enter>
-            <a class="btn btn-gold" href="#game">Beat my forecast</a>
-            <a class="btn" href="mailto:dheerajkodwani21@gmail.com">Email me</a>
-          </div>
-        </div>
-        <div class="ticker" aria-hidden="true"><div class="ticker-track" id="ticker"></div></div>
-      </section>
-
-      <section class="section" id="timeline" aria-labelledby="timeline-title">
-        <div class="wrap">
-          <header class="head">
-            <p class="kicker">Timeline · pick a bar</p>
-            <h2 id="timeline-title">Where the numbers come from</h2>
-          </header>
-          <div class="gantt-wrap">
-            <div class="gantt" id="gantt"></div>
-            <article class="detail" id="detail" aria-live="polite"></article>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section-deep" id="drivers" aria-labelledby="drivers-title">
-        <div class="wrap">
-          <header class="head">
-            <p class="kicker">Sales drivers · try the sliders</p>
-            <h2 id="drivers-title" class="formula">Sales = Traffic × Conversion × UPT × AUR</h2>
-          </header>
-          <div class="tree" id="tree"></div>
-          <p class="note">An example store week. The gold chips show where I've pulled each lever.</p>
-        </div>
-      </section>
-
-      <section class="section" id="game" aria-labelledby="game-title">
-        <div class="wrap">
-          <header class="head">
-            <p class="kicker">Forecast game · real data</p>
-            <h2 id="game-title">Draw Christmas 2011. Then beat my 15%.</h2>
-          </header>
-          <div class="panel">
-            <div class="game-bar">
-              <p class="game-tip" id="game-tip">Drag across the shaded weeks to draw your forecast.</p>
-              <div class="game-buttons">
-                <button class="chip-btn" type="button" id="hint" aria-pressed="false">Show last year</button>
-                <button class="chip-btn" type="button" id="reset">Clear</button>
-                <button class="btn btn-gold btn-sm" type="button" id="reveal" disabled>Reveal</button>
-              </div>
-            </div>
-            <div class="draw" id="draw"></div>
-            <div class="scores" id="scores" hidden>
-              <div><span>You</span><strong id="score-you"></strong></div>
-              <div><span>Me</span><strong class="pos" id="score-me"></strong></div>
-              <div><span>Flat plan</span><strong class="neg" id="score-flat"></strong></div>
-              <p id="score-line"></p>
-            </div>
-          </div>
-          <p class="source">A UK online gift retailer, 2010 to 2011. You see what they knew at the end of August, like a planner would.</p>
-        </div>
-      </section>
-
-      <section class="section section-deep" id="calendar" aria-labelledby="calendar-title">
-        <div class="wrap">
-          <header class="head">
-            <p class="kicker">Trading calendar · pick a week</p>
-            <h2 id="calendar-title"><span id="week-count"></span> weeks of trading, one click each</h2>
-          </header>
-          <div class="cal-wrap">
-            <div class="cal" id="cal"></div>
-            <article class="week-card" id="week-card" aria-live="polite"></article>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" id="buy" aria-labelledby="buy-title">
-        <div class="wrap">
-          <header class="head">
-            <p class="kicker">Buying simulator</p>
-            <h2 id="buy-title">How many would you buy?</h2>
-          </header>
-          <div class="panel sim">
-            <div class="sim-in">
-              <p class="sim-item" id="sim-item"></p>
-              <label class="slider"><span>Units landing in October <output id="out-units"></output></span><input type="range" id="in-units" min="0" step="100" /></label>
-              <label class="slider"><span>Promotion uplift <output id="out-promo"></output></span><input type="range" id="in-promo" min="0" max="40" step="5" value="0" /></label>
-              <dl class="sim-kpis" aria-live="polite">
-                <div><dt>Weeks of cover</dt><dd id="k-cover"></dd></div>
-                <div><dt>Sell through</dt><dd id="k-sell"></dd></div>
-                <div><dt>Sold out</dt><dd id="k-out"></dd></div>
-                <div><dt>Sales lost</dt><dd id="k-lost"></dd></div>
-                <div><dt>Left over</dt><dd id="k-left"></dd></div>
-              </dl>
-            </div>
-            <div class="chart" id="sim-chart"></div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section-deep" id="looks" aria-labelledby="looks-title">
-        <div class="wrap">
-          <header class="head">
-            <p class="kicker">Off the clock · tap a look</p>
-            <h2 id="looks-title">My own UPT: <span id="avg-upt"></span> pieces a look</h2>
-          </header>
-          <div class="looks" id="looks-grid"></div>
-        </div>
-      </section>
-
-      <section class="section next" id="next" aria-labelledby="next-title">
-        <div class="wrap">
-          <p class="kicker">Next action</p>
-          <h2 id="next-title">Let's talk about the role.</h2>
-          <div class="actions">
-            <a class="btn btn-gold" href="mailto:dheerajkodwani21@gmail.com">dheerajkodwani21@gmail.com</a>
-            <a class="btn" href="https://www.linkedin.com/in/dheeraj-kodwani-5258a0223" target="_blank" rel="noopener me">LinkedIn</a>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer class="foot">
-      <div class="wrap">
-        <p>© 2026 Dheeraj Kodwani · Data: UCI Online Retail II by Daqing Chen, CC BY 4.0 · <a href="https://github.com/dheerajk21012004/retail-portfolio/blob/main/scripts/case.py">Analysis code</a></p>
-      </div>
-    </footer>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -1,21 +1,24 @@
 {
-  "name": "retail-portfolio",
+  "name": "retail-portfolio-v2",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --port 5210 --strictPort",
     "build": "vite build",
-    "preview": "vite preview",
-    "photos": "node scripts/photos.mjs",
-    "og": "node scripts/og.mjs"
-  },
-  "devDependencies": {
-    "sharp": "^0.35.5",
-    "vite": "^8.3.4"
+    "preview": "vite preview --port 5211 --strictPort",
+    "test": "node test.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.3.0",
-    "@fontsource-variable/newsreader": "^5.3.0"
+    "@fontsource-variable/anek-latin": "^5.3.0",
+    "@fontsource/shrikhand": "^5.3.0",
+    "animejs": "^5.0.0",
+    "motion": "^14.14.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.1"
   }
 }
